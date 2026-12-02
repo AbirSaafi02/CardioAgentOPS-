@@ -45,3 +45,26 @@ Thumbs.db
 # Large LLM model artifacts
 *.gguf
 *.gguf.*
+
+
+# Qdrant runtime storage
+vector-db/storage/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# MLflow local data
+mlflow.db
+mlruns/
+
+# Temporary files
+*.log
+.pytest_cache/

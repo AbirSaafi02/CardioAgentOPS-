@@ -1,0 +1,75 @@
+
+import os
+
+from sentence_transformers import SentenceTransformer
+from qdrant_client import QdrantClient
+
+
+# Configuration
+QDRANT_URL = os.getenv(
+    "QDRANT_URL",
+    "http://localhost:6333"
+)
+
+COLLECTION_NAME = os.getenv(
+    "QDRANT_COLLECTION",
+    "esc_guidelines"
+)
+
+MODEL_NAME = os.getenv(
+    "EMBEDDING_MODEL",
+    "sentence-transformers/all-MiniLM-L6-v2"
+)
+
+TOP_K = 5
+
+
+class ESCGuidelineRetriever:
+
+    def __init__(self):
+        print("Loading embedding model...")
+
+        self.model = SentenceTransformer(MODEL_NAME)
+
+        self.client = QdrantClient(url=QDRANT_URL)
+
+        print(f"Connected to Qdrant: {QDRANT_URL}")
+        print(f"Collection: {COLLECTION_NAME}")
+        print("Retriever initialized successfully.")
+
+    def retrieve(self, question, top_k=TOP_K):
+        """
+        Retrieve relevant ESC guideline chunks.
+        """
+
+        query_vector = self.model.encode(
+            question,
+            normalize_embeddings=True
+        ).tolist()
+
+        results = self.client.query_points(
+            collection_name=COLLECTION_NAME,
+            query=query_vector,
+            limit=top_k,
+            with_payload=True
+        )
+
+        retrieved_documents = []
+
+        for point in results.points:
+            payload = point.payload or {}
+
+            retrieved_documents.append({
+                "content": payload.get("content", ""),
+                "score": point.score,
+                "document_id": payload.get("document_id"),
+                "chunk_index": payload.get("chunk_index"),
+                "section_path": payload.get("section_path"),
+                "pdf_page": payload.get("pdf_page"),
+                "content_type": payload.get("content_type")
+            })
+
+        return retrieved_documents
+
+    def close(self):
+        self.client.close()
