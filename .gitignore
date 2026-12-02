@@ -45,3 +45,15 @@ Thumbs.db
 # Large LLM model artifacts
 *.gguf
 *.gguf.*
+
+# Temporary review archives
+ci-cd-review*.zip
+ci-cd-review-fixed/
+
+# Python test artifacts
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
+coverage.xml
