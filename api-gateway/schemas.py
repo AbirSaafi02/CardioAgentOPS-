@@ -11,6 +11,10 @@ class AudioPrediction(BaseModel):
     window_probabilities: list[float] | None = None
 
 
+class OrchestratorResponse(BaseModel):
+    report: dict
+
+
 class AnalyzeResponse(BaseModel):
     audio: AudioPrediction
-    report: dict | None = None  # rempli plus tard par agent-orchestrator
+    report: dict

@@ -1,5 +1,15 @@
 
-from typing import NotRequired, TypedDict
+import logging
+import time
+from pathlib import Path
+import sys
+from typing import Awaitable, Callable, NotRequired, TypedDict
+
+# Running from agent-orchestrator/ locally should not require a manual
+# PYTHONPATH. Docker already places rag_engine beside this module.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if (PROJECT_ROOT / "rag_engine").is_dir() and str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from langgraph.graph import END, START, StateGraph
 
@@ -16,6 +26,9 @@ from schemas import (
 )
 
 from rag_engine.retrieval.retriever import ESCGuidelineRetriever
+from mlflow_utils import log_agent_execution
+
+logger = logging.getLogger("agent-orchestrator.graph")
 
 
 # 1. Shared state of the workflow
@@ -34,11 +47,25 @@ def build_graph(
     retriever: ESCGuidelineRetriever
 ):
 
+    async def execute_agent(name: str, operation: Callable[[], Awaitable[object]]):
+        started = time.perf_counter()
+        try:
+            result = await operation()
+            duration_ms = (time.perf_counter() - started) * 1000
+            logger.info("%s completed in %.2f ms", name, duration_ms)
+            log_agent_execution(name, duration_ms, "ok")
+            return result
+        except Exception as exc:
+            duration_ms = (time.perf_counter() - started) * 1000
+            logger.exception("%s failed after %.2f ms", name, duration_ms)
+            log_agent_execution(name, duration_ms, "error", str(exc))
+            raise
+
     # Node 1: Analyst
     async def analyst_node(state: AgentState):
-        result = await run_analyst(
-            audio=state["audio"],
-            llm=llm
+        result = await execute_agent(
+            "analyst",
+            lambda: run_analyst(audio=state["audio"], llm=llm),
         )
 
         return {
@@ -47,11 +74,14 @@ def build_graph(
 
     # Node 2: Cardiologist RAG
     async def cardiologist_node(state: AgentState):
-        result = await run_cardiologist(
-            analyst=state["analyst_output"],
-            research_question=state["research_question"],
-            retriever=retriever,
-            llm=llm
+        result = await execute_agent(
+            "cardiologist",
+            lambda: run_cardiologist(
+                analyst=state["analyst_output"],
+                research_question=state["research_question"],
+                retriever=retriever,
+                llm=llm,
+            ),
         )
 
         return {
@@ -60,11 +90,14 @@ def build_graph(
 
     # Node 3: Auditor
     async def auditor_node(state: AgentState):
-        result = await run_auditor(
-            audio=state["audio"],
-            analyst=state["analyst_output"],
-            cardiologist=state["cardiologist_output"],
-            llm=llm
+        result = await execute_agent(
+            "auditor",
+            lambda: run_auditor(
+                audio=state["audio"],
+                analyst=state["analyst_output"],
+                cardiologist=state["cardiologist_output"],
+                llm=llm,
+            ),
         )
 
         return {

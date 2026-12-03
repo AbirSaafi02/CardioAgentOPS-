@@ -24,9 +24,21 @@ async def run_auditor(
 
     # 1. Préparation des résultats des agents
     audit_data = {
-        "audio_prediction": audio.model_dump(),
+        "audio_prediction": audio.model_dump(exclude={"window_probabilities"}),
         "analyst_output": analyst.model_dump(),
-        "cardiologist_output": cardiologist.model_dump()
+        "cardiologist_output": {
+            "evidence_summary": cardiologist.evidence_summary,
+            "evidence_limitations": cardiologist.evidence_limitations,
+            "sources": [
+                {
+                    "document_id": source.document_id,
+                    "chunk_index": source.chunk_index,
+                    "pdf_page": source.pdf_page,
+                    "score": source.score,
+                }
+                for source in cardiologist.relevant_sources
+            ],
+        },
     }
 
     # 2. Construction du prompt
@@ -42,13 +54,7 @@ Check carefully:
 - Whether unsupported claims or contradictions are present.
 - Whether evidence limitations are clearly acknowledged.
 
-Return only a valid JSON object matching this structure:
-{{
-    "status": "passed",
-    "consistency_check": "string",
-    "grounding_check": "string",
-    "issues": ["string"]
-}}
+Return concise JSON only. The response schema is enforced by the caller.
 
 Use "needs_review" if important inconsistencies,
 unsupported claims, or insufficient evidence are identified.

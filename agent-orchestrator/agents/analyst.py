@@ -15,7 +15,9 @@ async def run_analyst(
     et produit des observations structurées.
     """
 
-    audio_data = audio.model_dump()
+    # Window-level values do not change the narrative and make the CPU-bound
+    # local model process a much larger prompt.
+    audio_data = audio.model_dump(exclude={"window_probabilities"})
 
     prompt = f"""
 {ANALYST_PROMPT}
@@ -23,14 +25,7 @@ async def run_analyst(
 AUDIO ENGINE RESULTS:
 {json.dumps(audio_data, indent=2)}
 
-Return only a valid JSON object matching this structure:
-{{
-    "audio_summary": "string",
-    "observed_label": "string",
-    "confidence": 0.0,
-    "observations": ["string"],
-    "limitations": ["string"]
-}}
+Return concise JSON only. The response schema is enforced by the caller.
 """
 
     result = await llm.generate_structured(

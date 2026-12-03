@@ -1,8 +1,17 @@
-
 import logging
+import sys
+import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+
+# Permit a local `uvicorn server:app` from agent-orchestrator without relying
+# on a machine-level PYTHONPATH. In the image rag_engine is copied beside this
+# file, so no path adjustment is necessary there.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if (PROJECT_ROOT / "rag_engine").is_dir() and str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from graph import build_graph
 from llm_client import LLMClient
@@ -81,7 +90,7 @@ async def health():
     response_model=OrchestratorResponse
 )
 async def analyze(request: OrchestratorRequest):
-
+    started = time.perf_counter()
     try:
         # Prepare the initial LangGraph state
         initial_state = {
@@ -99,10 +108,11 @@ async def analyze(request: OrchestratorRequest):
             audit=result["auditor_output"],
         )
 
+        logger.info("Complete agent analysis finished in %.2f ms", (time.perf_counter() - started) * 1000)
         return OrchestratorResponse(report=report)
 
     except Exception as exc:
-        logger.exception("Agent Orchestrator execution failed")
+        logger.exception("Agent Orchestrator execution failed after %.2f ms", (time.perf_counter() - started) * 1000)
 
         raise HTTPException(
             status_code=500,

@@ -55,7 +55,7 @@ class GuidelineSource(BaseModel):
     score: float | None = None
     document_id: str | None = None
     chunk_index: int | None = None
-    section_path: str | None = None
+    section_path: str | list[str] | None = None
     pdf_page: int | None = None
     content_type: str | None = None
 
