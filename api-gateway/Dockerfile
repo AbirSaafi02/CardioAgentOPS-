@@ -10,6 +10,7 @@ RUN useradd --create-home appuser
 COPY --from=builder /install /usr/local
 WORKDIR /srv
 COPY main.py schemas.py ./
+COPY static ./static
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \

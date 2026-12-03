@@ -20,22 +20,18 @@ services:
       start_period: 30s
       retries: 12
     networks: [cardio-net]
+    restart: unless-stopped
 
   vector-db:
     image: qdrant/qdrant:latest
     volumes:
-      # This is the existing ESC collection storage; do not replace it with an empty volume.
-      - ./vector-db/storage:/qdrant/storage
+      # Existing Qdrant volume containing the indexed esc_guidelines collection.
+      - qdrant_storage:/qdrant/storage
     expose:
       - "6333"
       - "6334"
-    healthcheck:
-      test: ["CMD-SHELL", "./qdrant --help >/dev/null 2>&1 || exit 1"]
-      interval: 10s
-      timeout: 5s
-      start_period: 15s
-      retries: 12
     networks: [cardio-net]
+    restart: unless-stopped
 
   mlflow-server:
     build:
@@ -43,6 +39,7 @@ services:
     ports:
       - "${MLFLOW_PORT:-5000}:5000"
     volumes:
+      # Existing MLflow database and artifacts volume.
       - mlflow_data:/mlflow
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
@@ -51,6 +48,7 @@ services:
       start_period: 20s
       retries: 12
     networks: [cardio-net]
+    restart: unless-stopped
 
   audio-engine:
     build:
@@ -63,6 +61,7 @@ services:
     expose:
       - "8001"
     networks: [cardio-net]
+    restart: unless-stopped
 
   agent-orchestrator:
     build:
@@ -83,13 +82,16 @@ services:
       llm-server:
         condition: service_healthy
       vector-db:
-        condition: service_healthy
+        # The official Qdrant image has no built-in healthcheck. The
+        # orchestrator performs a read-only get_collection check at startup.
+        condition: service_started
       mlflow-server:
         condition: service_healthy
     volumes:
       - embedding_cache:/cache/huggingface
     expose:
       - "8002"
+    restart: unless-stopped
     networks: [cardio-net]
 
   api-gateway:
@@ -109,6 +111,7 @@ services:
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
     networks: [cardio-net]
+    restart: unless-stopped
 
 networks:
   cardio-net:
@@ -116,5 +119,10 @@ networks:
 
 volumes:
   ollama_data:
+  qdrant_storage:
+    external: true
+    name: cardioagent_qdrant_storage
   mlflow_data:
+    external: true
+    name: mlflow-data
   embedding_cache:

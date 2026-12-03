@@ -1,7 +1,11 @@
-fastapi
-uvicorn[standard]
-httpx
+# Prevent pip from selecting the multi-gigabyte CUDA distribution on a CPU-only
+# service. The Dockerfile installs this exact CPU wheel before this file.
+torch==2.5.1+cpu
+fastapi==0.115.*
+uvicorn[standard]==0.32.*
+httpx==0.27.*
 pydantic>=2,<3
-langgraph
-qdrant-client
-sentence-transformers
+langgraph>=0.2,<1
+qdrant-client>=1.12,<2
+sentence-transformers>=3.3,<4
+mlflow-skinny==2.17.2

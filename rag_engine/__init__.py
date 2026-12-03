@@ -1,6 +1,5 @@
 
 from pathlib import Path
-import pymupdf4llm
 
 
 def extract_pdf_to_markdown(pdf_path: str) -> list[dict]:
@@ -8,6 +7,10 @@ def extract_pdf_to_markdown(pdf_path: str) -> list[dict]:
     Extract a PDF into Markdown pages while preserving
     page information for document traceability.
     """
+
+    # PDF ingestion is an offline maintenance concern. Keeping this import
+    # local lets the online retrieval service run without the PDF extractor.
+    import pymupdf4llm
 
     path = Path(pdf_path)
 

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from schemas import AnalyzeResponse, AudioPrediction, OrchestratorResponse
@@ -120,3 +121,8 @@ async def analyze_pcg(
         request.app.state.orchestrator_client, prediction, research_question
     )
     return AnalyzeResponse(audio=prediction, report=orchestrator_response.report)
+
+
+# The demo UI is intentionally served by the gateway so it shares the same
+# origin and does not require a seventh container or CORS configuration.
+app.mount("/", StaticFiles(directory="static", html=True), name="web-ui")

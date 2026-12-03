@@ -1,5 +1,6 @@
 
 import os
+import logging
 
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
@@ -22,20 +23,27 @@ MODEL_NAME = os.getenv(
 )
 
 TOP_K = 5
+logger = logging.getLogger("rag-engine.retriever")
 
 
 class ESCGuidelineRetriever:
 
     def __init__(self):
-        print("Loading embedding model...")
+        logger.info("Loading embedding model: %s", MODEL_NAME)
 
         self.model = SentenceTransformer(MODEL_NAME)
 
         self.client = QdrantClient(url=QDRANT_URL)
 
-        print(f"Connected to Qdrant: {QDRANT_URL}")
-        print(f"Collection: {COLLECTION_NAME}")
-        print("Retriever initialized successfully.")
+        # This read-only request validates the configured persistent collection
+        # at startup; it never recreates or modifies collection contents.
+        collection = self.client.get_collection(COLLECTION_NAME)
+        logger.info(
+            "Connected to Qdrant %s; collection=%s, points=%s",
+            QDRANT_URL,
+            COLLECTION_NAME,
+            collection.points_count,
+        )
 
     def retrieve(self, question, top_k=TOP_K):
         """

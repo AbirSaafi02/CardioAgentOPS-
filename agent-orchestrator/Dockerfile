@@ -5,7 +5,11 @@ WORKDIR /build
 
 COPY agent-orchestrator/requirements.txt ./requirements.txt
 
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+RUN pip install --no-cache-dir --prefix=/install \
+      --index-url https://download.pytorch.org/whl/cpu \
+      torch==2.5.1+cpu \
+    && PYTHONPATH=/install/lib/python3.11/site-packages \
+      pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 FROM python:3.11-slim
 
