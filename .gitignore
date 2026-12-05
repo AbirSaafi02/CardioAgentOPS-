@@ -46,25 +46,14 @@ Thumbs.db
 *.gguf
 *.gguf.*
 
+# Temporary review archives
+ci-cd-review*.zip
+ci-cd-review-fixed/
 
-# Qdrant runtime storage
-vector-db/storage/
-
-# Python
+# Python test artifacts
+.pytest_cache/
 __pycache__/
 *.py[cod]
-.venv/
-venv/
-
-# Environment and secrets
-.env
-.env.*
-!.env.example
-
-# MLflow local data
-mlflow.db
-mlruns/
-
-# Temporary files
-*.log
-.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
