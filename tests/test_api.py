@@ -82,7 +82,11 @@ def test_analyze_pcg_returns_audio_prediction(client, monkeypatch):
         return valid_prediction()
 
     monkeypatch.setattr(gateway, "call_audio_engine", fake_call_audio_engine)
+    
+    async def fake_call_orchestrator(*args, **kwargs):
+        return {"status": "ok"}
 
+    monkeypatch.setattr(gateway, "call_agent_orchestrator", fake_call_orchestrator)
     response = client.post(
         "/analyze_pcg",
         files={"file": ("recording.wav", valid_wav(), "audio/wav")},
