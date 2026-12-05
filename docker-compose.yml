@@ -1,0 +1,128 @@
+name: cardioagent-ops
+
+services:
+  llm-server:
+    build:
+      context: ./llm-server
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-cardioagent-qwen:latest}
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama_data:/root/.ollama
+      # The 4-bit Qwen GGUF remains on the host and is never copied into an image.
+      - ./llm-server/models:/app/models:ro
+    expose:
+      - "11434"
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+    networks: [cardio-net]
+    restart: unless-stopped
+
+  vector-db:
+    image: qdrant/qdrant:latest
+    volumes:
+      # Existing Qdrant volume containing the indexed esc_guidelines collection.
+      - qdrant_storage:/qdrant/storage
+    expose:
+      - "6333"
+      - "6334"
+    networks: [cardio-net]
+    restart: unless-stopped
+
+  mlflow-server:
+    build:
+      context: ./mlflow-server
+    ports:
+      - "${MLFLOW_PORT:-5000}:5000"
+    volumes:
+      # Existing MLflow database and artifacts volume.
+      - mlflow_data:/mlflow
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+    networks: [cardio-net]
+    restart: unless-stopped
+
+  audio-engine:
+    build:
+      context: ./audio-engine
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow-server:5000
+    depends_on:
+      mlflow-server:
+        condition: service_healthy
+    expose:
+      - "8001"
+    networks: [cardio-net]
+    restart: unless-stopped
+
+  agent-orchestrator:
+    build:
+      context: .
+      dockerfile: agent-orchestrator/Dockerfile
+    environment:
+      LLM_BASE_URL: http://llm-server:11434
+      LLM_MODEL: ${OLLAMA_MODEL:-cardioagent-qwen:latest}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-300}
+      LLM_NUM_PREDICT: ${LLM_NUM_PREDICT:-240}
+      LLM_NUM_CTX: ${LLM_NUM_CTX:-4096}
+      RAG_TOP_K: ${RAG_TOP_K:-3}
+      RAG_MAX_CHARS_PER_SOURCE: ${RAG_MAX_CHARS_PER_SOURCE:-1200}
+      QDRANT_URL: http://vector-db:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-esc_guidelines}
+      MLFLOW_TRACKING_URI: http://mlflow-server:5000
+    depends_on:
+      llm-server:
+        condition: service_healthy
+      vector-db:
+        # The official Qdrant image has no built-in healthcheck. The
+        # orchestrator performs a read-only get_collection check at startup.
+        condition: service_started
+      mlflow-server:
+        condition: service_healthy
+    volumes:
+      - embedding_cache:/cache/huggingface
+    expose:
+      - "8002"
+    restart: unless-stopped
+    networks: [cardio-net]
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    environment:
+      AUDIO_ENGINE_URL: http://audio-engine:8001
+      ORCHESTRATOR_URL: http://agent-orchestrator:8002
+      AUDIO_ENGINE_TIMEOUT: ${AUDIO_ENGINE_TIMEOUT:-45}
+      ORCHESTRATOR_TIMEOUT: ${ORCHESTRATOR_TIMEOUT:-330}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+    depends_on:
+      audio-engine:
+        condition: service_healthy
+      agent-orchestrator:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    networks: [cardio-net]
+    restart: unless-stopped
+
+networks:
+  cardio-net:
+    driver: bridge
+
+volumes:
+  ollama_data:
+  qdrant_storage:
+    external: true
+    name: cardioagent_qdrant_storage
+  mlflow_data:
+    external: true
+    name: mlflow-data
+  embedding_cache:
