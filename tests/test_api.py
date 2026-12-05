@@ -44,8 +44,7 @@ def test_health_endpoint(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
-
+    assert response.json() == {"status": "ok", "service": "api-gateway"}
 
 def test_rejects_non_wav_filename(client):
     response = client.post(
