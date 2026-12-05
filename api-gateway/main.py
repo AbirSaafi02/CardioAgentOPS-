@@ -123,6 +123,9 @@ async def analyze_pcg(
     return AnalyzeResponse(audio=prediction, report=orchestrator_response.report)
 
 
-# The demo UI is intentionally served by the gateway so it shares the same
-# origin and does not require a seventh container or CORS configuration.
-app.mount("/", StaticFiles(directory="static", html=True), name="web-ui")
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="web-ui")
